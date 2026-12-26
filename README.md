@@ -36,7 +36,7 @@
 
 ```bash
 # 1. Клонирование репозитория и установка зависимостей
-git clone <url-твоего-репозитория>
+git clone <https://github.com/lidigor-coder/Tuscany-Tours.git>
 cd travel-booking
 composer install
 
