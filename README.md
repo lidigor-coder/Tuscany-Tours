@@ -1,58 +1,99 @@
-<p align="center"><a href="https://laravel.com" target="_blank"><img src="https://raw.githubusercontent.com/laravel/art/master/logo-lockup/5%20SVG/2%20CMYK/1%20Full%20Color/laravel-logolockup-cmyk-red.svg" width="400" alt="Laravel Logo"></a></p>
+# Tuscany Tours — Travel & Excursion Booking System
 
-<p align="center">
-<a href="https://github.com/laravel/framework/actions"><img src="https://github.com/laravel/framework/workflows/tests/badge.svg" alt="Build Status"></a>
-<a href="https://packagist.org/packages/laravel/framework"><img src="https://img.shields.io/packagist/dt/laravel/framework" alt="Total Downloads"></a>
-<a href="https://packagist.org/packages/laravel/framework"><img src="https://img.shields.io/packagist/v/laravel/framework" alt="Latest Stable Version"></a>
-<a href="https://packagist.org/packages/laravel/framework"><img src="https://img.shields.io/packagist/l/laravel/framework" alt="License"></a>
-</p>
+Полнофункциональная система бронирования туров, индивидуальных экскурсий и аренды транспорта на **Laravel 11/12**. Проект спроектирован с упором на целостность данных при высокой конкурентности (защита от Double Booking), фоновую обработку задач и строгую ролевую авторизацию.
 
-## About Laravel
+---
 
-Laravel is a web application framework with expressive, elegant syntax. We believe development must be an enjoyable and creative experience to be truly fulfilling. Laravel takes the pain out of development by easing common tasks used in many web projects, such as:
+## 🛠 Технологический стек
 
-- [Simple, fast routing engine](https://laravel.com/docs/routing).
-- [Powerful dependency injection container](https://laravel.com/docs/container).
-- Multiple back-ends for [session](https://laravel.com/docs/session) and [cache](https://laravel.com/docs/cache) storage.
-- Expressive, intuitive [database ORM](https://laravel.com/docs/eloquent).
-- Database agnostic [schema migrations](https://laravel.com/docs/migrations).
-- [Robust background job processing](https://laravel.com/docs/queues).
-- [Real-time event broadcasting](https://laravel.com/docs/broadcasting).
+* **Backend:** PHP 8.2+, Laravel 11/12
+* **База данных:** MySQL (Production/Local), SQLite `:memory:` (Feature-тесты)
+* **API & Auth:** REST API v1, Laravel Sanctum (Bearer Tokens), FormRequest Validation, API Resources
+* **Асинхронность и планировщик:** Laravel Queues (`database` driver), Mailables (`ShouldQueue`), Task Scheduler
+* **Frontend (Админ-панель и кабинет гида):** Blade, Tailwind CSS
+* **Тестирование:** PHPUnit (Feature Tests)
 
-Laravel is accessible, powerful, and provides tools required for large, robust applications.
+---
 
-## Learning Laravel
+## 🏗 Архитектурные решения
 
-Laravel has the most extensive and thorough [documentation](https://laravel.com/docs) and video tutorial library of all modern web application frameworks, making it a breeze to get started with the framework.
+1. **Проектирование БД и слоты расписания (`Tour` → `TourSchedule` → `Booking`):**
+   * Разделение шаблона тура и конкретных временных слотов позволяет гибко управлять датами, гидами, вместимостью и праздничными тарифами (`price_override`).
+   * Использование PHP `Backed Enums` (`UserRole`, `TourType`, `BookingStatus`, `InquiryStatus`) вместо магических строк и чисел.
+2. **Защита от Double Booking (Овербукинга):**
+   * Вся логика бронирования инкапсулирована в `BookingService` внутри `DB::transaction()` с пессимистичной блокировкой строк (`lockForUpdate()`).
+   * Учёт бизнес-правил по типам туров: групповые (`public`) и аренда (`rental`) списывают места поштучно, а индивидуальные (`private`) выкупают весь слот целиком по фиксированной цене.
+3. **Автоматизация через Task Scheduler:**
+   * `bookings:cancel-expired` (каждую минуту) — находит неоплаченные бронирования старше 30 минут (`expires_at`), отменяет их через `BookingService` и возвращает места в продажу.
+   * `bookings:complete-finished` (каждые 15 минут) — переводит завершённые экскурсии в статус `completed`, открывая клиентам возможность оставить отзыв.
+4. **Авторизация и защита от накрутки:**
+   * Гранулярные политики (`BookingPolicy`, `ReviewPolicy`) и ролевой middleware (`role:admin,guide`).
+   * Отзыв можно оставить только один раз (`unique` на `booking_id`) и только после фактического завершения тура (`completed`).
 
-In addition, [Laracasts](https://laracasts.com) contains thousands of video tutorials on a range of topics including Laravel, modern PHP, unit testing, and JavaScript. Boost your skills by digging into our comprehensive video library.
+---
 
-You can also watch bite-sized lessons with real-world projects on [Laravel Learn](https://laravel.com/learn), where you will be guided through building a Laravel application from scratch while learning PHP fundamentals.
-
-## Agentic Development
-
-Laravel's predictable structure and conventions make it ideal for AI coding agents like Claude Code, Cursor, and GitHub Copilot. Install [Laravel Boost](https://laravel.com/docs/ai) to supercharge your AI workflow:
+## 🚀 Установка и запуск локально
 
 ```bash
-composer require laravel/boost --dev
+# 1. Клонирование репозитория и установка зависимостей
+git clone <url-твоего-репозитория>
+cd travel-booking
+composer install
 
-php artisan boost:install
+# 2. Настройка окружения
+cp .env.example .env
+php artisan key:generate
+
+# Укажите параметры подключения к MySQL в .env (DB_DATABASE=travel_booking)
+
+# 3. Миграции и наполнение тестовыми данными
+php artisan migrate --seed
+
+# 4. Запуск локального сервера
+php artisan serve
 ```
 
-Boost provides your agent 15+ tools and skills that help agents build Laravel applications while following best practices.
+### Запуск фоновых процессов (Queues & Scheduler)
+```bash
+# Обработка очереди почтовых уведомлений
+php artisan queue:work
 
-## Contributing
+# Ручной запуск планировщика задач
+php artisan schedule:run
+```
 
-Thank you for considering contributing to the Laravel framework! The contribution guide can be found in the [Laravel documentation](https://laravel.com/docs/contributions).
+---
 
-## Code of Conduct
+## 🧪 Тестирование
 
-In order to ensure that the Laravel community is welcoming to all, please review and abide by the [Code of Conduct](https://laravel.com/docs/contributions#code-of-conduct).
+Проект покрыт Feature-тестами (`tests/Feature/BookingSystemTest.php`), проверяющими создание брони, постановку писем в очередь, защиту от овербукинга, работу планировщика и политики доступа:
 
-## Security Vulnerabilities
+```bash
+php artisan test
+```
 
-If you discover a security vulnerability within Laravel, please send an e-mail to Taylor Otwell via [taylor@laravel.com](mailto:taylor@laravel.com). All security vulnerabilities will be promptly addressed.
+---
 
-## License
+## 🔑 Тестовые учётные записи (после `--seed`)
 
-The Laravel framework is open-sourced software licensed under the [MIT license](https://opensource.org/licenses/MIT).
+Пароль для всех пользователей: **`password`**
+
+| Роль | Email | Доступ |
+| :--- | :--- | :--- |
+| **Admin** | `admin@travel.test` | Полная админ-панель, управление слотами, модерация отзывов и B2B-заявок |
+| **Guide** | `guide@travel.test` | Кабинет гида (просмотр только назначенных экскурсий) |
+| **Customer** | `client@travel.test` | Бронирование туров через API v1 и публикация отзывов |
+
+*(В локальном окружении `APP_ENV=local` доступен быстрый вход в веб-панель по маршрутам `/dev-login/admin` и `/dev-login/guide`).*
+
+---
+
+## 📡 Основные эндпоинты REST API (`/api/v1`)
+
+* `POST /login` — получение Sanctum Bearer-токена
+* `GET /tours` — каталог туров с фильтрацией по типу (`type`), дате (`date`) и количеству гостей (`guests`)
+* `GET /tours/{slug}` — детальная карточка тура и доступные слоты
+* `POST /inquiries` — отправка корпоративной B2B-заявки
+* `GET /bookings` / `POST /bookings` — список бронирований клиента и создание новой брони *(Auth)*
+* `POST /bookings/{id}/confirm` / `cancel` — оплата или отмена брони с возвратом мест *(Auth)*
+* `POST /reviews` — создание отзыва на завершённый тур *(Auth)*
